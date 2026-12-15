@@ -18,8 +18,9 @@ books/*
 !output/.gitkeep
 !books/.gitkeep
 
-# личные настройки
+# личные настройки и заметки
 settings.json
+README123.md
 
 # временное и медиа
 *.tmp
