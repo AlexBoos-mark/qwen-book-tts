@@ -126,3 +126,10 @@ label.check input { width: 16px; height: 16px; }
 .toast.ok { border-color: rgba(62,207,142,.5); color: #d8ffee; }
 
 audio { width: 100%; margin-top: 8px; }
+
+.player-bar { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; }
+.pbar-icon { color: var(--accent); font-size: 15px; }
+.pbar-title { font-size: 13px; }
+.part-row.playing { border-color: rgba(240,182,75,.65); }
+code { background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 1px 5px; font-size: 12px; }

@@ -16,9 +16,9 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from engine import audio, fb2, whisper
+from engine import audio, fb2, textproc, whisper
 from engine.jobs import JobManager
-from engine.tts import MODEL_SPECS, TOKENIZER_REPO, create_engine
+from engine.tts import MODEL_LABELS, MODEL_SPECS, TOKENIZER_REPO, create_engine
 from engine.voices import VoiceStore
 from server import settings as st
 
@@ -167,6 +167,23 @@ def _voice_abs(rt: Runtime, voice: dict) -> dict:
     return v
 
 
+def engine_info(rt: Runtime) -> dict:
+    e = rt.engine
+    loaded = getattr(e, 'loaded', None)
+    label = MODEL_LABELS.get(loaded, loaded or '')
+    vram = None
+    if not e.is_mock:
+        try:
+            import torch
+            if torch.cuda.is_available():
+                vram = round(torch.cuda.memory_allocated() / 1e9, 2)
+        except Exception:
+            vram = None
+    busy = any(j.status in ('running', 'queued') for j in rt.jobs.jobs.values())
+    return {'mock': bool(e.is_mock), 'loaded': loaded, 'label': label, 'vram_gb': vram,
+            'busy': busy, 'cuda': _cuda_info()}
+
+
 def create_app(mock: bool = False) -> FastAPI:
     rt = Runtime(mock=mock)
     app = FastAPI(title='Qwen Book TTS', docs_url=None, redoc_url=None)
@@ -181,10 +198,27 @@ def create_app(mock: bool = False) -> FastAPI:
         return {
             'settings': rt.settings, 'voices': voice_list(rt), 'models': model_status_list(rt),
             'books': list_books(rt), 'jobs': rt.jobs.list(),
-            'engine': {'mock': bool(rt.engine.is_mock), 'loaded': getattr(rt.engine, 'loaded', None),
-                       'cuda': _cuda_info()},
+            'engine': engine_info(rt),
             'app_dir': str(APP_DIR),
         }
+
+    @app.get('/api/engine')
+    def get_engine():
+        return engine_info(rt)
+
+    @app.get('/api/stress')
+    def get_stress():
+        return {'text': textproc.stress_file_text(), 'count': textproc.stress_count()}
+
+    @app.put('/api/stress')
+    def put_stress(body: dict):
+        text = (body or {}).get('text') or ''
+        cnt = len(textproc.parse_stress_text(text))
+        try:
+            textproc.STRESS_PATH.write_text(text, encoding='utf-8')
+        except Exception as e:
+            raise HTTPException(500, 'Не удалось сохранить словарь: ' + str(e))
+        return {'ok': True, 'count': cnt}
 
     @app.put('/api/settings')
     def put_settings(body: dict):
@@ -329,9 +363,11 @@ def create_app(mock: bool = False) -> FastAPI:
             raise HTTPException(404, 'Голос не найден')
         language = body.get('language') or 'Russian'
         text = (body.get('text') or '').strip() or (EN_PREVIEW if language == 'English' else RU_PREVIEW)
+        ms = rt.settings.get('model_size', '0.6B')
+        if ms == '1.7B-ru' and language == 'Russian' and voice.get('kind') != 'preset':
+            text = textproc.apply_stress(text)
         try:
-            wavs, sr = rt.engine.synthesize([text], language, _voice_abs(rt, voice),
-                                              model_size=rt.settings.get('model_size', '0.6B'))
+            wavs, sr = rt.engine.synthesize([text], language, _voice_abs(rt, voice), model_size=ms)
         except Exception as e:
             raise HTTPException(500, 'Ошибка синтеза: ' + str(e))
         mp3 = audio.encode_mp3_bytes(np.asarray(wavs[0], dtype=np.float32), int(sr),

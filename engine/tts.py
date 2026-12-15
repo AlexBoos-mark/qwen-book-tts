@@ -15,6 +15,7 @@ MODEL_REPOS = {
     ('base', '0.6B'): 'Qwen/Qwen3-TTS-12Hz-0.6B-Base',
     ('base', '1.7B'): 'Qwen/Qwen3-TTS-12Hz-1.7B-Base',
     ('voice_design', '1.7B'): 'Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign',
+    ('base', '1.7B-ru'): 'siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf',
 }
 
 MODEL_SPECS = [
@@ -23,7 +24,10 @@ MODEL_SPECS = [
     {'key': 'voice_design_1.7B', 'repo': MODEL_REPOS[('voice_design', '1.7B')], 'label': 'Дизайн голоса 1.7B', 'size_gb': 4.5, 'purpose': 'создание голоса по описанию'},
     {'key': 'custom_voice_1.7B', 'repo': MODEL_REPOS[('custom_voice', '1.7B')], 'label': 'Готовые голоса 1.7B', 'size_gb': 4.5, 'purpose': 'пресеты в высоком качестве'},
     {'key': 'base_1.7B', 'repo': MODEL_REPOS[('base', '1.7B')], 'label': 'Клонирование 1.7B', 'size_gb': 4.5, 'purpose': 'клон/дизайн в высоком качестве'},
+    {'key': 'base_1.7B-ru', 'repo': MODEL_REPOS[('base', '1.7B-ru')], 'label': 'Русские ударения 1.7B', 'size_gb': 4.6, 'purpose': 'ударения по словарю (голоса по описанию / клон)'},
 ]
+
+MODEL_LABELS = {s['key']: s['label'] for s in MODEL_SPECS}
 
 TOKENIZER_REPO = 'Qwen/Qwen3-TTS-Tokenizer-12Hz'
 
@@ -108,6 +112,8 @@ class QwenEngine:
             pass
 
     def _ensure(self, kind: str, size: str):
+        if kind == 'custom_voice' and size == '1.7B-ru':
+            size = '1.7B'
         key = (kind, size)
         if self._key == key and self._model is not None:
             return self._model

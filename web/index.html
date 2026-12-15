@@ -48,6 +48,14 @@
           <button class="btn ghost" id="btnPreview" title="Прослушать пример">▶ пример</button>
         </div>
         <div id="voiceDesc" class="hint"></div>
+        <div class="row" style="margin-top:8px">
+          <span class="hint">Модель:</span>
+          <select id="modelSizeSelect" class="grow">
+            <option value="0.6B">0.6B — быстро</option>
+            <option value="1.7B">1.7B — качественнее</option>
+            <option value="1.7B-ru">1.7B + Ru-Stress — русские ударения</option>
+          </select>
+        </div>
         <div class="voice-preview"><audio id="previewAudio" controls hidden></audio></div>
         <div class="divider"></div>
         <div class="row">
@@ -66,6 +74,14 @@
         </div>
         <div id="jobResult" class="job-result hidden"></div>
       </div>
+    </div>
+
+    <div class="player-bar hidden" id="playerBar">
+      <span class="pbar-icon">♪</span>
+      <span class="pbar-title" id="playerTitle"></span>
+      <span class="hint" id="playerTime"></span>
+      <span class="grow"></span>
+      <button class="btn danger small" id="btnPlayerStop">■ Стоп</button>
     </div>
 
     <div class="card log-card" id="logCard">
@@ -132,7 +148,7 @@
         <label>Пауза между предложениями (мс)<input id="s_pause_sentence_ms" type="number" min="0" step="10"></label>
         <label>Пауза между абзацами (мс)<input id="s_pause_paragraph_ms" type="number" min="0" step="50"></label>
         <label>Пауза в стихах (мс)<input id="s_pause_verse_ms" type="number" min="0" step="50"></label>
-        <label>Модель по умолчанию<select id="s_model_size"><option value="0.6B">0.6B (быстро, легче)</option><option value="1.7B">1.7B (качественнее)</option></select></label>
+        <label>Модель по умолчанию<select id="s_model_size"><option value="0.6B">0.6B (быстро, легче)</option><option value="1.7B">1.7B (качественнее)</option><option value="1.7B-ru">1.7B + Ru-Stress (ударения)</option></select></label>
         <label>Устройство<select id="s_device"><option value="cuda">cuda (GPU 0)</option><option value="cuda:1">cuda:1 (GPU 1)</option><option value="cpu">cpu</option></select></label>
         <label>Внимание (attn)<select id="s_attn"><option value="sdpa">sdpa</option><option value="flash_attention_2">flash_attention_2</option></select></label>
         <label>Точность (dtype)<select id="s_dtype"><option value="auto">auto</option><option value="bf16">bf16</option><option value="fp16">fp16</option></select></label>
@@ -150,6 +166,13 @@
         <button class="btn primary" id="btnSaveSettings">Сохранить настройки</button>
         <span class="hint" id="settingsHint"></span>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>Словарь ударений (русский)</h2>
+      <div class="hint">Формат строки: <code>слово=сло́во</code>, где знак ударения (U+0301) стоит сразу после ударной гласной. Слова из словаря подставляются в текст при озвучке русских книг. Работает с моделью «1.7B + Ru-Stress» и голосами «по описанию» / «клон»: обычные модели Qwen3-TTS знак ударения не понимают и портят такие слова.</div>
+      <textarea id="stressText" rows="14" spellcheck="false" style="font-family:Consolas,monospace"></textarea>
+      <div class="row"><button class="btn primary" id="btnSaveStress">Сохранить словарь</button><span class="hint" id="stressHint"></span></div>
     </div>
 
     <div class="card">

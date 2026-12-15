@@ -29,3 +29,5 @@ README123.md
 *.wav
 *.png
 !docs/screenshots/*.png
+# локальный помощник для push
+publish_to_github.bat

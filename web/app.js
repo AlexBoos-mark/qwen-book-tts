@@ -1,7 +1,7 @@
 'use strict';
 
 const S = {
-  boot: null, settings: {}, voices: [], books: [], models: [],
+  boot: null, engine: null, settings: {}, voices: [], books: [], models: [],
   bookInfo: null, bookPath: '', lang: 'Russian',
   job: null, jobId: null, jobTimer: null, modelsTimer: null, previewBusy: false,
 };
@@ -61,12 +61,14 @@ function switchTab(name) {
 async function boot() {
   try {
     const d = await api('GET', '/api/bootstrap');
-    S.boot = d; S.settings = d.settings; S.voices = d.voices || []; S.models = d.models || []; S.books = d.books || [];
+    S.boot = d; S.engine = d.engine || {}; S.settings = d.settings; S.voices = d.voices || []; S.models = d.models || []; S.books = d.books || [];
     renderEngineChip();
     renderBooks();
     renderVoices();
     renderSettings();
     renderModels();
+    loadStress();
+    startEnginePolling();
     $('designText').value = RU_SAMPLE;
     for (const m of S.models) {
       if (m.status === 'missing' && m.downloaded_gb > 0) { startModelsPolling(); break; }
@@ -83,12 +85,27 @@ async function boot() {
 
 function renderEngineChip() {
   const c = $('engineChip');
-  const e = (S.boot && S.boot.engine) || {};
-  if (e.mock) { c.textContent = 'движок: MOCK (тест)'; c.className = 'chip warn'; return; }
-  let txt = e.loaded ? ('модель: ' + e.loaded) : 'модель не загружена';
-  if (e.cuda && e.cuda.name) txt += ' · ' + e.cuda.name;
-  c.textContent = txt;
-  c.className = 'chip' + (e.loaded ? ' ok' : '');
+  const e = S.engine || (S.boot && S.boot.engine) || {};
+  if (e.mock) { c.textContent = 'движок: MOCK (тест)'; c.className = 'chip warn'; c.title = ''; return; }
+  if (e.loaded) {
+    const label = e.label || e.loaded;
+    const vram = (e.vram_gb != null) ? (' · VRAM ' + Number(e.vram_gb).toFixed(1) + ' ГБ') : '';
+    c.textContent = '✓ ' + label + vram;
+    c.className = 'chip ok';
+  } else {
+    c.textContent = 'модель не загружена';
+    c.className = 'chip';
+  }
+  c.title = (e.cuda && e.cuda.name) ? (e.cuda.name + (e.cuda.vram_gb ? ' (' + e.cuda.vram_gb + ' ГБ)' : '')) : '';
+}
+
+async function refreshEngine() {
+  try { S.engine = await api('GET', '/api/engine'); renderEngineChip(); } catch (e) {}
+}
+
+function startEnginePolling() {
+  refreshEngine();
+  setInterval(refreshEngine, 2500);
 }
 
 /* ---- книги ---- */
@@ -122,6 +139,7 @@ $('bookUpload').addEventListener('change', async (e) => {
 });
 
 async function parseBook(path) {
+  stopPlayback();
   S.bookPath = path || '';
   S.job = null;
   if (!path) return;
@@ -166,13 +184,48 @@ function renderParts() {
       '<span class=pmeta>' + meta + '</span>' +
       '<span class=pstate>' + (st === 'done' ? 'готово' : (st === 'running' ? 'идёт' : '—')) + '</span>';
     if (st === 'done' && jobId) {
-      const b = el('button', 'btn ghost pbtn', '▶');
-      b.onclick = () => { const a = $('player'); a.src = '/api/jobs/' + jobId + '/audio/' + p.index + '?t=' + Date.now(); a.play(); toast('Играет: ' + p.title); };
+      const playing = (playingPart === p.index && playingJobId === jobId);
+      if (playing) row.className += ' playing';
+      const b = el('button', 'btn ghost pbtn', playing ? '■' : '▶');
+      b.title = playing ? 'Остановить' : 'Воспроизвести';
+      b.onclick = () => playPart(jobId, p.index, p.title);
       row.appendChild(b);
     }
     box.appendChild(row);
   }
 }
+/* ---- воспроизведение ---- */
+let playingPart = null, playingJobId = null;
+
+function playPart(jobId, index, title) {
+  const a = $('player');
+  if (playingPart === index && playingJobId === jobId) { stopPlayback(); return; }
+  playingPart = index; playingJobId = jobId;
+  a.src = '/api/jobs/' + jobId + '/audio/' + index + '?t=' + Date.now();
+  a.play().catch(() => {});
+  $('playerBar').classList.remove('hidden');
+  $('playerTitle').textContent = 'Играет: ' + title;
+  $('playerTime').textContent = '';
+  renderParts();
+}
+
+function stopPlayback() {
+  const a = $('player');
+  const was = (playingPart !== null);
+  playingPart = null; playingJobId = null;
+  try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {}
+  $('playerBar').classList.add('hidden');
+  $('playerTime').textContent = '';
+  if (was) renderParts();
+}
+
+$('btnPlayerStop').addEventListener('click', stopPlayback);
+$('player').addEventListener('ended', () => { stopPlayback(); });
+$('player').addEventListener('timeupdate', () => {
+  const a = $('player');
+  if (a.duration && isFinite(a.duration)) $('playerTime').textContent = fmtDur(a.currentTime) + ' / ' + fmtDur(a.duration);
+});
+
 /* ---- голоса ---- */
 function voiceTag(v) { return v.kind === 'preset' ? 'готовый' : (v.kind === 'design' ? 'по описанию' : 'клон'); }
 
@@ -258,7 +311,7 @@ async function playPreview(voiceId, btn) {
     playBlob(blob, $('previewAudio'));
     $('previewAudio').hidden = false;
   } catch (e) { toast('Ошибка примера: ' + e.message, 'err'); }
-  finally { S.previewBusy = false; if (btn) { btn.disabled = false; btn.textContent = old; } }
+  finally { S.previewBusy = false; if (btn) { btn.disabled = false; btn.textContent = old; } refreshEngine(); }
 }
 
 $('btnPreview').addEventListener('click', (e) => {
@@ -327,6 +380,7 @@ async function startJob() {
   if (!S.bookPath) return toast('Выберите книгу', 'err');
   const voiceId = $('voiceSelect').value;
   if (!voiceId) return toast('Выберите голос', 'err');
+  stopPlayback();
   try {
     const job = await api('POST', '/api/jobs', { book_path: S.bookPath, voice_id: voiceId, overwrite: $('chkOverwrite').checked });
     attachJob(job.id);
@@ -379,7 +433,7 @@ function finishJob(j) {
   else { res.innerHTML = '<span style="color:var(--err)">Ошибка:</span> ' + esc(j.error || ''); toast('Ошибка озвучки: ' + (j.error || ''), 'err'); }
   $('btnOpenOut').hidden = !j.out_dir;
   if (j.parts && j.parts.length) { S.job = j; renderParts(); }
-  refreshEngineChip();
+  refreshEngine();
 }
 
 async function cancelJob() {
@@ -387,9 +441,6 @@ async function cancelJob() {
   try { await api('POST', '/api/jobs/' + S.jobId + '/cancel', {}); toast('Останавливаю...'); } catch (e) { toast(e.message, 'err'); }
 }
 
-async function refreshEngineChip() {
-  try { const d = await api('GET', '/api/bootstrap'); S.boot = d; S.settings = d.settings; renderEngineChip(); } catch (e) {}
-}
 
 /* ---- настройки ---- */
 const NUM_FIELDS = ['max_part_chars', 'chunk_chars', 'batch_size', 'mp3_bitrate', 'pause_sentence_ms', 'pause_paragraph_ms', 'pause_verse_ms', 'chars_per_sec', 'notes_rate'];
@@ -402,6 +453,7 @@ function renderSettings() {
   for (const f of STR_FIELDS) { const e = $('s_' + f); if (e) e.value = s[f] == null ? '' : s[f]; }
   for (const f of BOOL_FIELDS) { const e = $('s_' + f); if (e) e.checked = !!s[f]; }
   $('chkOverwrite').checked = !!s.overwrite;
+  const ms = $('modelSizeSelect'); if (ms) ms.value = s.model_size || '0.6B';
 }
 
 $('btnSaveSettings').addEventListener('click', async () => {
@@ -412,6 +464,7 @@ $('btnSaveSettings').addEventListener('click', async () => {
   try {
     const r = await api('PUT', '/api/settings', body);
     S.settings = r.settings;
+    const ms = $('modelSizeSelect'); if (ms) ms.value = S.settings.model_size || '0.6B';
     $('settingsHint').textContent = r.need_restart ? 'Сохранено. Папка моделей / устройство применятся после перезапуска.' : 'Сохранено';
     toast('Настройки сохранены', 'ok');
     S.books = await api('GET', '/api/books');
@@ -457,7 +510,36 @@ function startModelsPolling() {
 }
 
 $('btnUnload').addEventListener('click', async () => {
-  try { await api('POST', '/api/engine/unload', {}); toast('Модель выгружена из памяти', 'ok'); refreshEngineChip(); } catch (e) { toast(e.message, 'err'); }
+  try { await api('POST', '/api/engine/unload', {}); toast('Модель выгружена из памяти', 'ok'); refreshEngine(); } catch (e) { toast(e.message, 'err'); }
+});
+
+/* ---- быстрый выбор модели ---- */
+$('modelSizeSelect').addEventListener('change', async (e) => {
+  const v = e.target.value;
+  try {
+    const r = await api('PUT', '/api/settings', { model_size: v });
+    S.settings = r.settings;
+    const ss = $('s_model_size'); if (ss) ss.value = v;
+    if (v === '1.7B-ru') toast('1.7B + Ru-Stress: ударения работают для русских книг с голосами «по описанию» / «клон»', 'ok');
+    else toast('Модель: ' + v, 'ok');
+  } catch (err) { toast('Ошибка: ' + err.message, 'err'); }
+});
+
+/* ---- словарь ударений ---- */
+async function loadStress() {
+  try {
+    const r = await api('GET', '/api/stress');
+    $('stressText').value = r.text || '';
+    $('stressHint').textContent = 'слов в словаре: ' + r.count;
+  } catch (e) {}
+}
+
+$('btnSaveStress').addEventListener('click', async () => {
+  try {
+    const r = await api('PUT', '/api/stress', { text: $('stressText').value });
+    $('stressHint').textContent = 'сохранено, слов: ' + r.count;
+    toast('Словарь ударений сохранён (слов: ' + r.count + ')', 'ok');
+  } catch (e) { toast('Ошибка: ' + e.message, 'err'); }
 });
 
 boot();

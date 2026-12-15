@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from .fb2 import NOTE_CLOSE, NOTE_OPEN, Part
 
@@ -125,10 +126,13 @@ class Chunk:
 def build_chunks(part: Part, notes: dict, max_chars: int = 300, pause_sentence_ms: int = 220,
                  pause_paragraph_ms: int = 650, pause_verse_ms: int = 500,
                  read_titles: bool = True, notes_enabled: bool = True,
-                 notes_rate: float = 1.1, notes_prefix: str = 'Примечание!') -> list:
+                 notes_rate: float = 1.1, notes_prefix: str = 'Примечание!',
+                 stress: bool = False) -> list:
     out: list = []
     if read_titles and part.sub in (0, 1) and part.chapter_title:
         t = normalize(clean(part.chapter_title))
+        if stress:
+            t = apply_stress(t)
         if t:
             out.append(Chunk(t, pause_paragraph_ms, 1.0, 'title'))
     for b in part.blocks:
@@ -155,6 +159,8 @@ def build_chunks(part: Part, notes: dict, max_chars: int = 300, pause_sentence_m
         for kind, val in segs:
             if kind == 'text':
                 txt = normalize(val.strip())
+                if stress:
+                    txt = apply_stress(txt)
                 if not txt:
                     continue
                 for ch in chunk_sentences(txt, max_chars):
@@ -166,6 +172,8 @@ def build_chunks(part: Part, notes: dict, max_chars: int = 300, pause_sentence_m
                 if not ntext:
                     continue
                 ntxt = normalize((notes_prefix + ' ' + ntext).strip())
+                if stress:
+                    ntxt = apply_stress(ntxt)
                 for ch in chunk_sentences(ntxt, max_chars):
                     block_chunks.append(Chunk(ch, pause_sentence_ms, notes_rate, 'note'))
         if block_chunks:
@@ -177,3 +185,71 @@ def build_chunks(part: Part, notes: dict, max_chars: int = 300, pause_sentence_m
 def make_batches(chunks: list, batch_size: int = 4) -> list:
     bs = max(1, int(batch_size))
     return [chunks[i:i + bs] for i in range(0, len(chunks), bs)]
+
+
+# ------------------------------------------------------------ ударения (RU)
+STRESS_PATH = Path(__file__).resolve().parent.parent / 'stress_ru.txt'
+_WORD_RE = re.compile('[А-Яа-яЁё]+')
+_STRESS = {'mtime': None, 'map': {}}
+
+
+def parse_stress_text(text: str) -> dict:
+    # Разбор словаря: строки вида слово=сло́во, # — комментарий.
+    out = {}
+    for line in (text or '').splitlines():
+        line = line.split('#', 1)[0].strip()
+        if not line or '=' not in line:
+            continue
+        w, s = line.split('=', 1)
+        w = w.strip().lower()
+        s = s.strip()
+        if w and s:
+            out[w] = s
+    return out
+
+
+def stress_file_text() -> str:
+    try:
+        return STRESS_PATH.read_text(encoding='utf-8')
+    except Exception:
+        return ''
+
+
+def _stress_map() -> dict:
+    try:
+        mt = STRESS_PATH.stat().st_mtime
+    except OSError:
+        _STRESS['mtime'] = None
+        _STRESS['map'] = {}
+        return _STRESS['map']
+    if _STRESS['mtime'] != mt:
+        try:
+            _STRESS['map'] = parse_stress_text(STRESS_PATH.read_text(encoding='utf-8'))
+        except Exception:
+            _STRESS['map'] = {}
+        _STRESS['mtime'] = mt
+    return _STRESS['map']
+
+
+def stress_count() -> int:
+    return len(_stress_map())
+
+
+def apply_stress(text: str) -> str:
+    # Заменить слова из словаря на формы с ударением (U+0301), сохраняя регистр.
+    m = _stress_map()
+    if not m or not text:
+        return text
+
+    def repl(mo):
+        w = mo.group(0)
+        v = m.get(w.lower())
+        if not v:
+            return w
+        if len(w) > 1 and w.isupper():
+            return v.upper()
+        if w[:1].isupper() and v[:1].islower():
+            return v[0].upper() + v[1:]
+        return v
+
+    return _WORD_RE.sub(repl, text)

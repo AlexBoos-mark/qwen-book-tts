@@ -225,6 +225,12 @@ class JobManager:
                     ', оценка звучания: ' + str(round(job.total_chars / cps / 60)) + ' мин')
 
         model_size = s.get('model_size', '0.6B')
+        stress_on = (model_size == '1.7B-ru') and book.lang == 'ru' and voice.get('kind') != 'preset'
+        if model_size == '1.7B-ru':
+            if stress_on:
+                job.add_log('Ударения: словарь (' + str(textproc.stress_count()) + ' слов) + модель Ru-Stress')
+            else:
+                job.add_log('Ударения: модель Ru-Stress работает только для русских книг с голосами «по описанию»/«клон»')
         overview = None
         if s.get('notes_enabled', True) and book.notes:
             overview = True
@@ -250,6 +256,7 @@ class JobManager:
                 notes_enabled=bool(s.get('notes_enabled', True)),
                 notes_rate=float(s.get('notes_rate', 1.1)),
                 notes_prefix=str(s.get('notes_prefix', 'Примечание!')),
+                stress=stress_on,
             )
             batches = textproc.make_batches(chunks, int(s.get('batch_size', 4)))
             fname = jp['file']
