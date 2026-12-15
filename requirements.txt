@@ -1,0 +1,18 @@
+# Ставится поверх torch/torchaudio (их ставит install.bat с CUDA-индексом),
+# поэтому здесь только остальные зависимости. qwen-tts ставится отдельно с --no-deps.
+transformers==4.57.3
+accelerate==1.12.0
+librosa
+soundfile
+sox
+onnxruntime
+einops
+numpy
+lameenc
+mutagen
+imageio-ffmpeg
+fastapi
+uvicorn
+httpx
+python-multipart
+pywebview
