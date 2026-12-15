@@ -3,7 +3,7 @@
 const S = {
   boot: null, engine: null, settings: {}, voices: [], books: [], models: [],
   bookInfo: null, bookPath: '', lang: 'Russian',
-  job: null, jobId: null, jobTimer: null, modelsTimer: null, previewBusy: false,
+  job: null, jobId: null, jobTimer: null, modelsTimer: null, previewBusy: false, jobs: [], queueSig: '',
 };
 
 const $ = (id) => document.getElementById(id);
@@ -69,6 +69,7 @@ async function boot() {
     renderModels();
     loadStress();
     startEnginePolling();
+    startJobsPolling();
     $('designText').value = RU_SAMPLE;
     for (const m of S.models) {
       if (m.status === 'missing' && m.downloaded_gb > 0) { startModelsPolling(); break; }
@@ -384,6 +385,8 @@ async function startJob() {
   try {
     const job = await api('POST', '/api/jobs', { book_path: S.bookPath, voice_id: voiceId, overwrite: $('chkOverwrite').checked });
     attachJob(job.id);
+    S.queueSig = '';
+    refreshJobs();
     toast('Озвучка запущена', 'ok');
   } catch (e) { toast('Не удалось запустить: ' + e.message, 'err'); }
 }
@@ -434,11 +437,109 @@ function finishJob(j) {
   $('btnOpenOut').hidden = !j.out_dir;
   if (j.parts && j.parts.length) { S.job = j; renderParts(); }
   refreshEngine();
+  S.queueSig = '';
+  refreshJobs();
 }
 
 async function cancelJob() {
   if (!S.jobId) return;
   try { await api('POST', '/api/jobs/' + S.jobId + '/cancel', {}); toast('Останавливаю...'); } catch (e) { toast(e.message, 'err'); }
+  refreshJobs();
+}
+
+/* ---- очередь заданий ---- */
+function startJobsPolling() {
+  refreshJobs();
+  setInterval(refreshJobs, 2000);
+}
+
+async function refreshJobs() {
+  try {
+    const list = await api('GET', '/api/jobs');
+    S.jobs = list || [];
+    renderQueue();
+    const cur = S.jobs.find(j => j.id === S.jobId);
+    const curActive = cur && (cur.status === 'running' || cur.status === 'queued');
+    const active = S.jobs.find(j => j.status === 'running' || j.status === 'queued');
+    if (!curActive && active) attachJob(active.id);
+  } catch (e) {}
+}
+
+function renderQueue() {
+  const list = S.jobs || [];
+  const sig = list.map(j => [j.id, j.status, Math.round((j.progress || 0) * 100), j.queue_pos || 0, j.current_part || 0].join(':')).join('|') + '#' + (S.jobId || '');
+  if (sig === S.queueSig) return;
+  S.queueSig = sig;
+  const box = $('queueList'); box.innerHTML = '';
+  const queued = list.filter(j => j.status === 'queued').length;
+  $('queueHint').textContent = list.length ? ('всего: ' + list.length + (queued ? (' · в очереди: ' + queued) : '')) : '';
+  if (!list.length) { box.appendChild(el('div', 'queue-empty', 'Очередь пуста — выберите книгу и голос и нажмите «Озвучить книгу».')); return; }
+  for (const j of list) {
+    const row = el('div', 'queue-row' + (j.id === S.jobId ? ' sel' : ''));
+    const stName = { queued: 'в очереди' + (j.queue_pos ? ' №' + j.queue_pos : ''), running: 'идёт ' + Math.round((j.progress || 0) * 100) + '%', done: 'готово', error: 'ошибка', cancelled: 'остановлено' }[j.status] || j.status;
+    row.innerHTML = '<span class="qstatus ' + j.status + '">' + stName + '</span>' +
+      '<span class="qtitle">' + esc(j.book_title || '…') + '</span>' +
+      '<span class="hint">' + esc(j.voice_name || '') + '</span>' +
+      '<span class="grow"></span>';
+    const b = el('button', 'btn ghost small');
+    if (j.status === 'queued') {
+      b.textContent = 'Удалить'; b.title = 'Убрать задание из очереди';
+      b.onclick = (ev) => { ev.stopPropagation(); removeJob(j.id); };
+      row.appendChild(b);
+    } else if (j.status === 'running') {
+      b.className = 'btn danger small'; b.textContent = 'Остановить';
+      b.onclick = (ev) => { ev.stopPropagation(); cancelJobById(j.id); };
+      row.appendChild(b);
+    } else {
+      b.textContent = 'Убрать'; b.title = 'Убрать из списка (файлы останутся)';
+      b.onclick = (ev) => { ev.stopPropagation(); removeJob(j.id); };
+      row.appendChild(b);
+    }
+    row.onclick = () => selectJob(j.id);
+    box.appendChild(row);
+  }
+}
+
+async function cancelJobById(jid) {
+  try { await api('POST', '/api/jobs/' + jid + '/cancel', {}); toast('Останавливаю...'); await refreshJobs(); } catch (e) { toast(e.message, 'err'); }
+}
+
+async function removeJob(jid) {
+  try {
+    await api('DELETE', '/api/jobs/' + jid);
+    if (S.jobId === jid) {
+      clearInterval(S.jobTimer); S.jobTimer = null;
+      S.jobId = null; S.job = null;
+      $('progressBox').classList.add('hidden');
+      $('jobResult').classList.add('hidden');
+      $('logBox').textContent = '';
+      $('btnCancel').hidden = true; $('btnStart').disabled = false;
+      $('btnOpenOut').hidden = true;
+      renderParts();
+    }
+    toast('Задание убрано', 'ok');
+    S.queueSig = '';
+    await refreshJobs();
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+function selectJob(jid) {
+  const j = (S.jobs || []).find(x => x.id === jid);
+  if (!j) return;
+  clearInterval(S.jobTimer); S.jobTimer = null;
+  S.jobId = jid; S.job = j;
+  const active = (j.status === 'running' || j.status === 'queued');
+  $('btnStart').disabled = active;
+  $('btnCancel').hidden = !active;
+  $('progressBox').classList.remove('hidden');
+  renderJob(j); renderParts(); renderQueue();
+  const res = $('jobResult');
+  if (j.status === 'done') { res.classList.remove('hidden'); res.innerHTML = '<span style="color:var(--ok)">Готово!</span> Файлы: ' + esc(j.out_dir || ''); }
+  else if (j.status === 'cancelled') { res.classList.remove('hidden'); res.innerHTML = '<span style="color:var(--warn)">Остановлено.</span>'; }
+  else if (j.status === 'error') { res.classList.remove('hidden'); res.innerHTML = '<span style="color:var(--err)">Ошибка:</span> ' + esc(j.error || ''); }
+  else res.classList.add('hidden');
+  $('btnOpenOut').hidden = !j.out_dir;
+  if (active) S.jobTimer = setInterval(pollJob, 700);
 }
 
 

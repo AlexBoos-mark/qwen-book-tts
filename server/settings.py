@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent.parent
-SETTINGS_FILE = APP_DIR / 'settings.json'
+SETTINGS_FILE = Path(os.environ.get('QB_TTS_SETTINGS') or (APP_DIR / 'settings.json'))
 
 DEFAULTS = {
     'workdir': str(APP_DIR / 'output'),

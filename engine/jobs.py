@@ -134,7 +134,25 @@ class JobManager:
         return self.jobs.get(jid)
 
     def list(self) -> list:
-        return [j.to_dict() for j in self.jobs.values()]
+        items = [j.to_dict() for j in self.jobs.values()]
+        pos = 0
+        for d in items:
+            if d.get('status') == 'queued':
+                pos += 1
+                d['queue_pos'] = pos
+        return items
+
+    def remove(self, jid: str):
+        # Убрать задание из очереди/списка; выполняющееся — нельзя (сначала остановить)
+        j = self.jobs.get(jid)
+        if j is None:
+            return False, 'Задание не найдено'
+        if j.status == 'running':
+            return False, 'Идёт озвучка — сначала остановите задание'
+        if j.status == 'queued':
+            j.cancel_requested = True
+        self.jobs.pop(jid, None)
+        return True, ''
 
     def cancel(self, jid: str) -> bool:
         j = self.jobs.get(jid)

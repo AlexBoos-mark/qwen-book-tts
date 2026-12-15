@@ -402,12 +402,23 @@ def create_app(mock: bool = False) -> FastAPI:
         voice_id = body.get('voice_id')
         if not book_path or not Path(book_path).exists():
             raise HTTPException(400, 'Книга не найдена')
-        if not voice_id or rt.voices.get(voice_id) is None:
+        voice = rt.voices.get(voice_id)
+        if not voice_id or voice is None:
             raise HTTPException(400, 'Голос не найден')
+        try:
+            title = fb2.parse_fb2(book_path).title
+        except Exception:
+            title = Path(book_path).stem
         job = rt.jobs.submit({'book_path': book_path, 'voice_id': voice_id, 'parts': body.get('parts')})
+        job.book_title = title
+        job.voice_name = voice.get('name', '')
         if 'overwrite' in body:
             job.settings_snapshot['overwrite'] = bool(body.get('overwrite'))
         return job.to_dict()
+
+    @app.get('/api/jobs')
+    def job_list():
+        return rt.jobs.list()
 
     @app.get('/api/jobs/{jid}')
     def job_get(jid: str):
@@ -415,6 +426,13 @@ def create_app(mock: bool = False) -> FastAPI:
         if j is None:
             raise HTTPException(404, 'Задание не найдено')
         return j.to_dict()
+
+    @app.delete('/api/jobs/{jid}')
+    def job_delete(jid: str):
+        ok, msg = rt.jobs.remove(jid)
+        if not ok:
+            raise HTTPException(404 if msg == 'Задание не найдено' else 409, msg)
+        return {'ok': True}
 
     @app.post('/api/jobs/{jid}/cancel')
     def job_cancel(jid: str):
