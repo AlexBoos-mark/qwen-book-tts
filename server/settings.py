@@ -32,6 +32,7 @@ DEFAULTS = {
     'attn': 'sdpa',
     'dtype': 'auto',
     'whisper_url': 'http://127.0.0.1:10300',
+    'ui_lang': 'ru',
 }
 
 

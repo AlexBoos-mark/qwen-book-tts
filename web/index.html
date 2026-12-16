@@ -12,14 +12,18 @@
     <div class="logo">▶</div>
     <div class="brand-text">
       <div class="brand-title">Qwen Book TTS</div>
-      <div class="brand-sub">озвучка книг FB2 → MP3</div>
+      <div class="brand-sub" data-i18n="brand.sub">озвучка книг FB2 → MP3</div>
     </div>
   </div>
   <nav class="tabs">
-    <button class="tab active" data-tab="synth">Озвучка</button>
-    <button class="tab" data-tab="voices">Голоса</button>
-    <button class="tab" data-tab="settings">Настройки</button>
+    <button class="tab active" data-tab="synth" data-i18n="tab.synth">Озвучка</button>
+    <button class="tab" data-tab="voices" data-i18n="tab.voices">Голоса</button>
+    <button class="tab" data-tab="settings" data-i18n="tab.settings">Настройки</button>
   </nav>
+  <select id="langSelect" class="lang-select" title="Язык интерфейса" data-i18n-title="lang.title">
+    <option value="ru">RU</option>
+    <option value="en">EN</option>
+  </select>
   <div class="chip" id="engineChip">…</div>
 </header>
 
@@ -28,13 +32,13 @@
   <section class="tab-panel active" id="tab-synth">
     <div class="grid-2">
       <div class="card">
-        <h2>Книга</h2>
+        <h2 data-i18n="synth.book">Книга</h2>
         <div class="row">
           <select id="bookSelect" class="grow"></select>
-          <button class="btn ghost" id="btnBooksRefresh" title="Обновить список">⟳</button>
+          <button class="btn ghost" id="btnBooksRefresh" title="Обновить список" data-i18n-title="synth.refresh">⟳</button>
         </div>
         <div class="row">
-          <label class="btn ghost file-btn">Загрузить .fb2<input type="file" id="bookUpload" accept=".fb2" hidden></label>
+          <label class="btn ghost file-btn"><span data-i18n="synth.upload">Загрузить .fb2</span><input type="file" id="bookUpload" accept=".fb2" hidden></label>
           <span class="hint" id="bookHint"></span>
         </div>
         <div id="bookInfo" class="book-info hidden"></div>
@@ -42,28 +46,28 @@
       </div>
 
       <div class="card">
-        <h2>Голос</h2>
+        <h2 data-i18n="synth.voice">Голос</h2>
         <div class="row">
           <select id="voiceSelect" class="grow"></select>
-          <button class="btn ghost" id="btnPreview" title="Прослушать пример">▶ пример</button>
+          <button class="btn ghost" id="btnPreview" title="Прослушать пример" data-i18n-title="synth.preview">▶ <span data-i18n="synth.preview">пример</span></button>
         </div>
         <div id="voiceDesc" class="hint"></div>
         <div class="row" style="margin-top:8px">
-          <span class="hint">Модель:</span>
+          <span class="hint" data-i18n="synth.model">Модель:</span>
           <select id="modelSizeSelect" class="grow">
-            <option value="0.6B">0.6B — быстро</option>
-            <option value="1.7B">1.7B — качественнее</option>
-            <option value="1.7B-ru">1.7B + Ru-Stress — русские ударения</option>
+            <option value="0.6B" data-i18n="synth.model.0_6">0.6B — быстро</option>
+            <option value="1.7B" data-i18n="synth.model.1_7">1.7B — качественнее</option>
+            <option value="1.7B-ru" data-i18n="synth.model.1_7_ru">1.7B + Ru-Stress — русские ударения</option>
           </select>
         </div>
         <div class="voice-preview"><audio id="previewAudio" controls hidden></audio></div>
         <div class="divider"></div>
         <div class="row">
-          <label class="check"><input type="checkbox" id="chkOverwrite"> Переозвучить даже готовые части</label>
+          <label class="check"><input type="checkbox" id="chkOverwrite"> <span data-i18n="synth.overwrite">Переозвучить даже готовые части</span></label>
         </div>
         <div class="row actions">
-          <button class="btn primary big" id="btnStart">Озвучить книгу</button>
-          <button class="btn danger" id="btnCancel" hidden>Остановить</button>
+          <button class="btn primary big" id="btnStart" data-i18n="synth.start">Озвучить книгу</button>
+          <button class="btn danger" id="btnCancel" hidden data-i18n="synth.stop">Остановить</button>
         </div>
         <div id="progressBox" class="progress-box hidden">
           <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
@@ -78,7 +82,7 @@
 
     <div class="card" id="queueCard">
       <div class="row space">
-        <h2>Очередь заданий</h2>
+        <h2 data-i18n="synth.queue">Очередь заданий</h2>
         <span class="hint" id="queueHint"></span>
       </div>
       <div id="queueList" class="queue-list"></div>
@@ -89,13 +93,13 @@
       <span class="pbar-title" id="playerTitle"></span>
       <span class="hint" id="playerTime"></span>
       <span class="grow"></span>
-      <button class="btn danger small" id="btnPlayerStop">■ Стоп</button>
+      <button class="btn danger small" id="btnPlayerStop" data-i18n="synth.player.stop">■ Стоп</button>
     </div>
 
     <div class="card log-card" id="logCard">
       <div class="row space">
-        <h2>Журнал</h2>
-        <button class="btn ghost small" id="btnOpenOut" hidden>Открыть папку</button>
+        <h2 data-i18n="synth.log">Журнал</h2>
+        <button class="btn ghost small" id="btnOpenOut" hidden data-i18n="synth.open_out">Открыть папку</button>
       </div>
       <pre id="logBox" class="log"></pre>
     </div>
@@ -104,38 +108,38 @@
   <!-- ============================== ГОЛОСА ============================== -->
   <section class="tab-panel" id="tab-voices">
     <div class="card">
-      <h2>Готовые голоса</h2>
-      <div class="hint">9 встроенных голосов модели CustomVoice. Язык озвучки берётся из книги (русский/английский).</div>
+      <h2 data-i18n="voices.presets">Готовые голоса</h2>
+      <div class="hint" data-i18n="voices.presets.hint">9 встроенных голосов модели CustomVoice. Язык озвучки берётся из книги (русский/английский).</div>
       <div class="voice-grid" id="presetsGrid"></div>
     </div>
 
     <div class="card">
-      <h2>Мои голоса</h2>
-      <div class="hint" id="customVoicesEmpty">Пока нет — создайте ниже.</div>
+      <h2 data-i18n="voices.mine">Мои голоса</h2>
+      <div class="hint" id="customVoicesEmpty" data-i18n="voices.mine.empty">Пока нет — создайте ниже.</div>
       <div class="voice-grid" id="customGrid"></div>
     </div>
 
     <div class="grid-2">
       <div class="card">
-        <h2>Голос по описанию</h2>
-        <div class="hint">Опишите голос словами (лучше по-английски). Модель VoiceDesign (1.7B, ~4.5 ГБ) скачается при первом использовании. Из полученного образца получится стабильный голос для всей книги.</div>
-        <label>Название<input id="designName" type="text" placeholder="Например: Спокойный рассказчик"></label>
-        <label>Описание голоса<textarea id="designInstruct" rows="3" placeholder="warm male Russian narrator, 45 years old, calm deep voice, measured pace"></textarea></label>
-        <label>Язык<select id="designLang"><option value="Russian">Русский</option><option value="English">English</option></select></label>
-        <label>Текст-образец (что произнесёт новый голос)<textarea id="designText" rows="4"></textarea></label>
-        <div class="row"><button class="btn primary" id="btnDesign">Создать голос</button></div>
+        <h2 data-i18n="voices.design">Голос по описанию</h2>
+        <div class="hint" data-i18n="voices.design.hint">Опишите голос словами (лучше по-английски). Модель VoiceDesign (1.7B, ~4.5 ГБ) скачается при первом использовании. Из полученного образца получится стабильный голос для всей книги.</div>
+        <label><span data-i18n="voices.name">Название</span><input id="designName" type="text" placeholder="Например: Спокойный рассказчик" data-i18n-placeholder="voices.name.ph"></label>
+        <label><span data-i18n="voices.design.instruct">Описание голоса</span><textarea id="designInstruct" rows="3" placeholder="warm male Russian narrator, 45 years old, calm deep voice, measured pace"></textarea></label>
+        <label><span data-i18n="voices.lang">Язык</span><select id="designLang"><option value="Russian" data-i18n="voices.lang.ru">Русский</option><option value="English" data-i18n="voices.lang.en">English</option></select></label>
+        <label><span data-i18n="voices.design.text">Текст-образец (что произнесёт новый голос)</span><textarea id="designText" rows="4"></textarea></label>
+        <div class="row"><button class="btn primary" id="btnDesign" data-i18n="voices.design.create">Создать голос</button></div>
         <div id="designStatus" class="hint"></div>
       </div>
 
       <div class="card">
-        <h2>Свой голос (клон)</h2>
-        <div class="hint">Файл с записью голоса (от 3 секунд, лучше чистая запись без эха). Нужен текст, который произносится в записи — можно распознать через Whisper.</div>
-        <label>Аудиофайл<input id="cloneFile" type="file" accept="audio/*"></label>
-        <label>Текст образца<textarea id="cloneText" rows="3" placeholder="Что именно сказано в записи"></textarea></label>
-        <div class="row"><button class="btn ghost" id="btnTranscribe">Распознать текст (Whisper)</button></div>
-        <label>Название<input id="cloneName" type="text" placeholder="Например: Мой голос"></label>
-        <label>Язык<select id="cloneLang"><option value="Russian">Русский</option><option value="English">English</option></select></label>
-        <div class="row"><button class="btn primary" id="btnClone">Сохранить голос</button></div>
+        <h2 data-i18n="voices.clone">Свой голос (клон)</h2>
+        <div class="hint" data-i18n="voices.clone.hint">Файл с записью голоса (от 3 секунд, лучше чистая запись без эха). Нужен текст, который произносится в записи — можно распознать через Whisper.</div>
+        <label><span data-i18n="voices.clone.file">Аудиофайл</span><input id="cloneFile" type="file" accept="audio/*"></label>
+        <label><span data-i18n="voices.clone.text">Текст образца</span><textarea id="cloneText" rows="3" placeholder="Что именно сказано в записи" data-i18n-placeholder="voices.clone.text.ph"></textarea></label>
+        <div class="row"><button class="btn ghost" id="btnTranscribe" data-i18n="voices.clone.transcribe">Распознать текст (Whisper)</button></div>
+        <label><span data-i18n="voices.name">Название</span><input id="cloneName" type="text" placeholder="Например: Мой голос" data-i18n-placeholder="voices.name.ph"></label>
+        <label><span data-i18n="voices.lang">Язык</span><select id="cloneLang"><option value="Russian" data-i18n="voices.lang.ru">Русский</option><option value="English" data-i18n="voices.lang.en">English</option></select></label>
+        <div class="row"><button class="btn primary" id="btnClone" data-i18n="voices.clone.save">Сохранить голос</button></div>
         <div id="cloneStatus" class="hint"></div>
       </div>
     </div>
@@ -144,56 +148,57 @@
   <!-- ============================== НАСТРОЙКИ ============================== -->
   <section class="tab-panel" id="tab-settings">
     <div class="card">
-      <h2>Настройки озвучки</h2>
+      <h2 data-i18n="set.title">Настройки озвучки</h2>
       <div class="form-grid">
-        <label>Рабочая папка (куда пишутся MP3)<input id="s_workdir" type="text"></label>
-        <label>Папка с книгами<input id="s_books_dir" type="text"></label>
-        <label>Папка моделей (нужен перезапуск)<input id="s_models_dir" type="text"></label>
-        <label>Размер частей (знаков)<input id="s_max_part_chars" type="number" min="1000" step="1000"></label>
-        <label>Размер чанка (знаков)<input id="s_chunk_chars" type="number" min="100" max="600" step="50"></label>
-        <label>Батч (чанков за раз)<input id="s_batch_size" type="number" min="1" max="16"></label>
-        <label>Битрейт MP3 (кбит/с)<input id="s_mp3_bitrate" type="number" min="32" max="320" step="16"></label>
-        <label>Пауза между предложениями (мс)<input id="s_pause_sentence_ms" type="number" min="0" step="10"></label>
-        <label>Пауза между абзацами (мс)<input id="s_pause_paragraph_ms" type="number" min="0" step="50"></label>
-        <label>Пауза в стихах (мс)<input id="s_pause_verse_ms" type="number" min="0" step="50"></label>
-        <label>Модель по умолчанию<select id="s_model_size"><option value="0.6B">0.6B (быстро, легче)</option><option value="1.7B">1.7B (качественнее)</option><option value="1.7B-ru">1.7B + Ru-Stress (ударения)</option></select></label>
-        <label>Устройство<select id="s_device"><option value="cuda">cuda (GPU 0)</option><option value="cuda:1">cuda:1 (GPU 1)</option><option value="cpu">cpu</option></select></label>
-        <label>Внимание (attn)<select id="s_attn"><option value="sdpa">sdpa</option><option value="flash_attention_2">flash_attention_2</option></select></label>
-        <label>Точность (dtype)<select id="s_dtype"><option value="auto">auto</option><option value="bf16">bf16</option><option value="fp16">fp16</option></select></label>
+        <label><span data-i18n="set.workdir">Рабочая папка (куда пишутся MP3)</span><input id="s_workdir" type="text"></label>
+        <label><span data-i18n="set.books_dir">Папка с книгами</span><input id="s_books_dir" type="text"></label>
+        <label><span data-i18n="set.models_dir">Папка моделей (нужен перезапуск)</span><input id="s_models_dir" type="text"></label>
+        <label><span data-i18n="set.max_part_chars">Размер частей (знаков)</span><input id="s_max_part_chars" type="number" min="1000" step="1000"></label>
+        <label><span data-i18n="set.chunk_chars">Размер чанка (знаков)</span><input id="s_chunk_chars" type="number" min="100" max="600" step="50"></label>
+        <label><span data-i18n="set.batch_size">Батч (чанков за раз)</span><input id="s_batch_size" type="number" min="1" max="16"></label>
+        <label><span data-i18n="set.mp3_bitrate">Битрейт MP3 (кбит/с)</span><input id="s_mp3_bitrate" type="number" min="32" max="320" step="16"></label>
+        <label><span data-i18n="set.pause_sentence">Пауза между предложениями (мс)</span><input id="s_pause_sentence_ms" type="number" min="0" step="10"></label>
+        <label><span data-i18n="set.pause_paragraph">Пауза между абзацами (мс)</span><input id="s_pause_paragraph_ms" type="number" min="0" step="50"></label>
+        <label><span data-i18n="set.pause_verse">Пауза в стихах (мс)</span><input id="s_pause_verse_ms" type="number" min="0" step="50"></label>
+        <label><span data-i18n="set.model_size">Модель по умолчанию</span><select id="s_model_size"><option value="0.6B" data-i18n="set.opt.model06">0.6B (быстро, легче)</option><option value="1.7B" data-i18n="set.opt.model17">1.7B (качественнее)</option><option value="1.7B-ru" data-i18n="set.opt.model17ru">1.7B + Ru-Stress (ударения)</option></select></label>
+        <label><span data-i18n="set.device">Устройство</span><select id="s_device"><option value="cuda">cuda (GPU 0)</option><option value="cuda:1">cuda:1 (GPU 1)</option><option value="cpu">cpu</option></select></label>
+        <label><span data-i18n="set.attn">Внимание (attn)</span><select id="s_attn"><option value="sdpa">sdpa</option><option value="flash_attention_2">flash_attention_2</option></select></label>
+        <label><span data-i18n="set.dtype">Точность (dtype)</span><select id="s_dtype"><option value="auto">auto</option><option value="bf16">bf16</option><option value="fp16">fp16</option></select></label>
         <label>Whisper URL<input id="s_whisper_url" type="text"></label>
-        <label>Темп речи, знаков/с (для оценки)<input id="s_chars_per_sec" type="number" step="0.5" min="5" max="30"></label>
-        <label>Текст перед примечанием<input id="s_notes_prefix" type="text"></label>
-        <label>Ускорение примечаний (напр. 1.1)<input id="s_notes_rate" type="number" step="0.05" min="1" max="1.5"></label>
+        <label><span data-i18n="set.chars_per_sec">Темп речи, знаков/с (для оценки)</span><input id="s_chars_per_sec" type="number" step="0.5" min="5" max="30"></label>
+        <label><span data-i18n="set.notes_prefix">Текст перед примечанием</span><input id="s_notes_prefix" type="text"></label>
+        <label><span data-i18n="set.notes_rate">Ускорение примечаний (напр. 1.1)</span><input id="s_notes_rate" type="number" step="0.05" min="1" max="1.5"></label>
       </div>
       <div class="row wrap checks">
-        <label class="check"><input type="checkbox" id="s_read_titles"> Читать название главы</label>
-        <label class="check"><input type="checkbox" id="s_notes_enabled"> Озвучивать примечания</label>
-        <label class="check"><input type="checkbox" id="s_overwrite"> Перезаписывать готовые файлы</label>
+        <label class="check"><input type="checkbox" id="s_read_titles"> <span data-i18n="set.read_titles">Читать название главы</span></label>
+        <label class="check"><input type="checkbox" id="s_notes_enabled"> <span data-i18n="set.notes_enabled">Озвучивать примечания</span></label>
+        <label class="check"><input type="checkbox" id="s_overwrite"> <span data-i18n="set.overwrite">Перезаписывать готовые файлы</span></label>
       </div>
       <div class="row">
-        <button class="btn primary" id="btnSaveSettings">Сохранить настройки</button>
+        <button class="btn primary" id="btnSaveSettings" data-i18n="set.save">Сохранить настройки</button>
         <span class="hint" id="settingsHint"></span>
       </div>
     </div>
 
     <div class="card">
-      <h2>Словарь ударений (русский)</h2>
-      <div class="hint">Формат строки: <code>слово=сло́во</code>, где знак ударения (U+0301) стоит сразу после ударной гласной. Слова из словаря подставляются в текст при озвучке русских книг. Работает с моделью «1.7B + Ru-Stress» и голосами «по описанию» / «клон»: обычные модели Qwen3-TTS знак ударения не понимают и портят такие слова.</div>
+      <h2 data-i18n="set.stress">Словарь ударений (русский)</h2>
+      <div class="hint" data-i18n-html="set.stress.hint">Формат строки: <code>слово=сло́во</code>, где знак ударения (U+0301) стоит сразу после ударной гласной.</div>
       <textarea id="stressText" rows="14" spellcheck="false" style="font-family:Consolas,monospace"></textarea>
-      <div class="row"><button class="btn primary" id="btnSaveStress">Сохранить словарь</button><span class="hint" id="stressHint"></span></div>
+      <div class="row"><button class="btn primary" id="btnSaveStress" data-i18n="set.stress.save">Сохранить словарь</button><span class="hint" id="stressHint"></span></div>
     </div>
 
     <div class="card">
-      <h2>Модели</h2>
-      <div class="hint">Скачиваются в папку моделей. Нужные подтянутся автоматически при первом использовании, но можно скачать заранее.</div>
+      <h2 data-i18n="set.models">Модели</h2>
+      <div class="hint" data-i18n="set.models.hint">Скачиваются в папку моделей. Нужные подтянутся автоматически при первом использовании, но можно скачать заранее.</div>
       <div id="modelsList" class="models-list"></div>
-      <div class="row"><button class="btn ghost" id="btnUnload">Выгрузить модель из памяти</button></div>
+      <div class="row"><button class="btn ghost" id="btnUnload" data-i18n="set.unload">Выгрузить модель из памяти</button></div>
     </div>
   </section>
 </main>
 
 <div id="toast" class="toast"></div>
 <audio id="player" hidden></audio>
+<script src="/static/i18n.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
